@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Góc Tỏa Sáng</title>
+
+<script src="https://cdn.tailwindcss.com"></script>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+<style>
+body { background:#020617; color:white; font-family:sans-serif; }
+</style>
+</head>
+
+<body class="p-6">
+
+<h1 class="text-3xl font-bold mb-6">🌟 Góc Tỏa Sáng</h1>
+
+<!-- AUTH -->
+<div id="auth-box" class="mb-6">
+    <input id="email" placeholder="Email" class="p-2 text-black">
+    <input id="password" type="password" placeholder="Password" class="p-2 text-black">
+    <button onclick="register()">Đăng ký</button>
+    <button onclick="login()">Đăng nhập</button>
+    <button onclick="logout()">Đăng xuất</button>
+</div>
+
+<p id="user-info"></p>
+
+<hr class="my-6">
+
+<!-- POST -->
+<div>
+    <input id="title" placeholder="Tiêu đề" class="p-2 text-black"><br><br>
+    <textarea id="content" placeholder="Nội dung" class="p-2 text-black"></textarea><br><br>
+    <button onclick="addPost()">Đăng bài</button>
+</div>
+
+<hr class="my-6">
+
+<h2>Bài đăng</h2>
+<div id="posts"></div>
+
+<script>
+// 🔥 CONFIG
+const firebaseConfig = {
+   apiKey: "AIzaSyDxrgkmdEUg7ltvj4L0LcPUIbX5EHAEWHw",
+    authDomain: "tech-11611.firebaseapp.com",
+    projectId: "tech-11611",
+    storageBucket: "tech-11611.firebasestorage.app",
+    messagingSenderId: "382564386661",
+    appId: "1:382564386661:web:ea499c14c8a3bc6f98c38c",
+    measurementId: "G-4RV8990BDS"
+};
+
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+// 🔥 USER
+let currentUser = null;
+
+// =======================
+// AUTH
+// =======================
+
+function register(){
+    const email = document.getElementById('email').value;
+    const pass = document.getElementById('password').value;
+
+    auth.createUserWithEmailAndPassword(email, pass)
+    .then(user => {
+        db.collection("users").doc(user.user.uid).set({
+            email: email
+        });
+    })
+    .catch(e => alert(e.message));
+}
+
+function login(){
+    const email = document.getElementById('email').value;
+    const pass = document.getElementById('password').value;
+
+    auth.signInWithEmailAndPassword(email, pass)
+    .catch(e => alert(e.message));
+}
+
+function logout(){
+    auth.signOut();
+}
+
+// 🔥 AUTO LOGIN
+auth.onAuthStateChanged(user=>{
+    if(user){
+        currentUser = user;
+        document.getElementById("user-info").innerText = "Đã đăng nhập: " + user.email;
+        loadPosts();
+    }else{
+        currentUser = null;
+        document.getElementById("user-info").innerText = "Chưa đăng nhập";
+        document.getElementById("posts").innerHTML = "";
+    }
+});
+
+// =======================
+// POSTS
+// =======================
+
+function addPost(){
+    if(!currentUser){
+        alert("Phải đăng nhập");
+        return;
+    }
+
+    const title = document.getElementById('title').value;
+    const content = document.getElementById('content').value;
+
+    db.collection("posts").add({
+        title,
+        content,
+        user: currentUser.email,
+        uid: currentUser.uid,
+        time: Date.now()
+    });
+
+    document.getElementById('title').value = "";
+    document.getElementById('content').value = "";
+}
+
+// 🔥 LOAD POSTS REALTIME
+function loadPosts(){
+    db.collection("posts").orderBy("time","desc")
+    .onSnapshot(snapshot=>{
+        let html = "";
+        snapshot.forEach(doc=>{
+            const p = doc.data();
+            html += `
+                <div style="border:1px solid white; margin:10px; padding:10px;">
+                    <b>${p.title}</b><br>
+                    ${p.content}<br>
+                    <small>${p.user}</small>
+                </div>
+            `;
+        });
+        document.getElementById("posts").innerHTML = html;
+    });
+}
+
+</script>
+
+</body>
+</html>
